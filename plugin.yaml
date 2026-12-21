@@ -1,10 +1,10 @@
 name: lavish-status
-version: "0.1.4"
+version: "0.1.5"
 manifest_version: 2
 description: Hermes Desktop status bar badge for the Lavish review pages that wait on the operator (block and decide counts), read from the lavish-kit summary file.
 author: Senad Ličina
 license: MIT
-requires_hermes: ">=0.21.5"
+requires_hermes: ">=1.0.8"
 tags: [lavish, desktop, status]
 provides_tools: []
 provides_hooks: []

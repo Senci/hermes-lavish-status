@@ -4,11 +4,12 @@
 //
 // Source of desktop/plugin.js. Build: `sh scripts/rebuild.sh`.
 
-import { Codicon, STATUSBAR_AREAS, Tip } from '@hermes/plugin-sdk'
+import { Codicon, STATUSBAR_AREAS, Tip, gatewayActivationEpoch, host, useGatewayActivationEpoch, useValue } from '@hermes/plugin-sdk'
 import { createElement as h } from 'react'
 
-import { useBackend, useLiveQuery } from 'hermes-plugin-ui-kit/live.js'
+import { useLiveQuery } from 'hermes-plugin-ui-kit/live.js'
 import { TONE, ui } from 'hermes-plugin-ui-kit/theme.js'
+import { boardUrl, routeMode, sameActivation } from './route.mjs'
 
 const ID = 'lavish-status'
 const POLL_MS = 10_000
@@ -17,24 +18,31 @@ const ICONS = { block: 'error', decide: 'question' }
 
 let api = null
 
-function useSummary() {
-  const { conn, profile } = useBackend()
+const isCurrent = (owner, epoch) => sameActivation(owner, epoch, host.state.focusedSessionOwner.get(), gatewayActivationEpoch())
+
+function useSummary(owner, epoch) {
   return useLiveQuery({
-    queryKey: [ID, 'summary', conn, profile],
-    queryFn: () => (api ? api.rest('/summary') : Promise.reject(new Error('lavish-status not loaded'))),
-    placeholderData: (prev, prevQuery) => (prevQuery?.queryKey[2] === conn && prevQuery?.queryKey[3] === profile ? prev : undefined),
+    queryKey: [ID, 'summary', owner?.connectionId, owner?.profile, epoch],
+    enabled: Boolean(owner),
+    queryFn: async () => {
+      const ctx = api
+      if (!ctx || !isCurrent(owner, epoch)) throw new Error('Lavish backend changed')
+      const summary = await ctx.rest('/summary')
+      const mode = summary?.board_url ? await routeMode(owner, () => host.profileRoutes(owner.connectionId || undefined)) : undefined
+      if (ctx !== api || !isCurrent(owner, epoch)) throw new Error('Lavish backend changed')
+      return { ...summary, board_url: boardUrl(summary?.board_url, mode) }
+    },
     pollMs: POLL_MS,
     staleTime: POLL_MS
   })
 }
 
-const openBoard = url => {
-  if (url) void api?.os.openExternal(url)
-}
-
 function Badge() {
-  const { data } = useSummary()
-  if (!data || !data.fresh) return null
+  const owner = useValue(host.state.focusedSessionOwner)
+  const epoch = useGatewayActivationEpoch()
+  const { data, isError } = useSummary(owner, epoch)
+  if (!owner || isError || !data?.fresh) return null
+  const url = data.board_url
   const counts = data.counts || {}
   const shown = ['block', 'decide'].filter(k => counts[k] > 0)
   if (!shown.length) return null
@@ -46,8 +54,10 @@ function Badge() {
       type: 'button',
       'aria-label': `Lavish reviews waiting: ${shown.map(k => `${counts[k]} ${k}`).join(', ')}`,
       className: 'inline-flex h-full items-center gap-1.5 rounded-none px-1.5 text-[0.6875rem] tabular-nums transition-colors hover:bg-(--chrome-action-hover)',
-      disabled: !data.board_url,
-      onClick: () => openBoard(data.board_url)
+      disabled: !url,
+      onClick: () => {
+        if (url && isCurrent(owner, epoch)) void api?.os.openExternal(url)
+      }
     },
     ...shown.map(k => h('span', { key: k, className: 'inline-flex items-center gap-0.5', style: { color: TONES[k] } },
       h(Codicon, { name: ICONS[k], size: '0.7rem' }), `${counts[k]} ${k}`))))

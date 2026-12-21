@@ -120,6 +120,12 @@ class SummaryTest(unittest.TestCase):
         self.write('{"at": NaN, "counts": {"block": 1}}')
         self.assertFalse(api.read_summary(now=NOW)["fresh"])
 
+    def test_infinite_and_future_timestamps_are_stale(self):
+        for at in (float("inf"), NOW + 1):
+            with self.subTest(at=at):
+                self.write(self.doc(at=at))
+                self.assertFalse(api.read_summary(now=NOW)["fresh"])
+
     def test_board_url_must_be_http(self):
         for url in ("file:///etc/passwd", "javascript:alert(1)", "spotify:track:1"):
             self.write({**self.doc(), "board_url": url})
