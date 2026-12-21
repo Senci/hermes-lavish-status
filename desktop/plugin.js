@@ -1,5 +1,5 @@
 // desktop/src/index.js
-import { Codicon, STATUSBAR_AREAS, Tip, gatewayActivationEpoch, host as host2, useGatewayActivationEpoch, useValue as useValue2 } from "@hermes/plugin-sdk";
+import { atom as atom2, Codicon, STATUSBAR_AREAS, Tip, gatewayActivationEpoch, host as host2, useGatewayActivationEpoch, useValue as useValue2 } from "@hermes/plugin-sdk";
 import { createElement as h } from "react";
 
 // .build/node_modules/hermes-plugin-ui-kit/src/live.js
@@ -33,6 +33,10 @@ function sameRoute(a, b) {
 function sameActivation(owner, epoch, currentOwner, currentEpoch) {
   return epoch === currentEpoch && sameRoute(owner, currentOwner);
 }
+function revisedOwner(previous, owner) {
+  return previous.owner == null && owner == null || sameRoute(previous.owner, owner) ? previous : { owner, revision: previous.revision + 1 };
+}
+var summaryPath = (epoch, revision) => `/summary?_activation=${epoch}-${revision}`;
 async function routeMode(owner, listRoutes) {
   try {
     const matches = (await listRoutes()).filter((route) => sameRoute(owner, route));
@@ -61,17 +65,19 @@ var POLL_MS = 1e4;
 var TONES = { block: TONE.red, decide: ui("orange") };
 var ICONS = { block: "error", decide: "question" };
 var api = null;
-var isCurrent = (owner, epoch) => sameActivation(owner, epoch, host2.state.focusedSessionOwner.get(), gatewayActivationEpoch());
-function useSummary(owner, epoch) {
+var $scope = atom2({ owner: null, revision: 0 });
+var isCurrent = ({ owner, revision }, epoch) => revision === $scope.get().revision && sameActivation(owner, epoch, host2.state.focusedSessionOwner.get(), gatewayActivationEpoch());
+function useSummary(scope, epoch) {
+  const { owner, revision } = scope;
   return useLiveQuery({
-    queryKey: [ID, "summary", owner?.connectionId, owner?.profile, epoch],
+    queryKey: [ID, "summary", owner?.connectionId, owner?.profile, epoch, revision],
     enabled: Boolean(owner),
     queryFn: async () => {
       const ctx = api;
-      if (!ctx || !isCurrent(owner, epoch)) throw new Error("Lavish backend changed");
-      const summary = await ctx.rest("/summary");
+      if (!ctx || !isCurrent(scope, epoch)) throw new Error("Lavish backend changed");
+      const summary = await ctx.rest(summaryPath(epoch, revision));
       const mode = summary?.board_url ? await routeMode(owner, () => host2.profileRoutes(owner.connectionId || void 0)) : void 0;
-      if (ctx !== api || !isCurrent(owner, epoch)) throw new Error("Lavish backend changed");
+      if (ctx !== api || !isCurrent(scope, epoch)) throw new Error("Lavish backend changed");
       return { ...summary, board_url: boardUrl(summary?.board_url, mode) };
     },
     pollMs: POLL_MS,
@@ -79,10 +85,10 @@ function useSummary(owner, epoch) {
   });
 }
 function Badge() {
-  const owner = useValue2(host2.state.focusedSessionOwner);
+  const scope = useValue2($scope);
   const epoch = useGatewayActivationEpoch();
-  const { data, isError } = useSummary(owner, epoch);
-  if (!owner || isError || !data?.fresh) return null;
+  const { data, isError } = useSummary(scope, epoch);
+  if (!scope.owner || isError || !data?.fresh) return null;
   const url = data.board_url;
   const counts = data.counts || {};
   const shown = ["block", "decide"].filter((k) => counts[k] > 0);
@@ -104,7 +110,7 @@ function Badge() {
         className: "inline-flex h-full items-center gap-1.5 rounded-none px-1.5 text-[0.6875rem] tabular-nums transition-colors hover:bg-(--chrome-action-hover)",
         disabled: !url,
         onClick: () => {
-          if (url && isCurrent(owner, epoch)) void api?.os.openExternal(url);
+          if (url && isCurrent(scope, epoch)) void api?.os.openExternal(url);
         }
       },
       ...shown.map((k) => h(
@@ -122,7 +128,11 @@ var index_default = {
   description: "Status bar badge for the Lavish review pages that wait on you: red block count, orange decide count; click opens the sessions board.",
   register(ctx) {
     api = ctx;
+    const ownerAtom = host2.state.focusedSessionOwner;
+    $scope.set({ owner: ownerAtom.get(), revision: $scope.get().revision + 1 });
+    const stop = ownerAtom.listen(() => $scope.set(revisedOwner($scope.get(), ownerAtom.get())));
     ctx.onDispose(() => {
+      stop();
       api = null;
     });
     ctx.registerMany([{ id: "status", area: STATUSBAR_AREAS.right, order: 82, render: () => h(Badge) }]);

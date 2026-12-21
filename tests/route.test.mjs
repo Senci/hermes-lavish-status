@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { sameRoute, sameActivation, boardUrl, routeMode } from '../desktop/src/route.mjs'
+import { sameRoute, sameActivation, boardUrl, revisedOwner, routeMode, summaryPath } from '../desktop/src/route.mjs'
 
 const local = { connectionId: 'desk', profile: 'worker' }
 const remote = { connectionId: 'server', profile: 'worker' }
@@ -34,4 +34,19 @@ test('a same-route reactivation no longer matches an older badge', () => {
 test('a promised registry resolves the matching machine, and failures stay unknown', async () => {
   assert.equal(await routeMode(local, async () => [{ ...remote, mode: 'remote' }, { ...local, mode: 'local' }]), 'local')
   assert.equal(await routeMode(local, async () => { throw new Error('offline') }), undefined)
+})
+
+test('focus-only A → B → A uses a fresh GET even if the SDK coalesces by URL', async () => {
+  const first = revisedOwner({ owner: null, revision: 0 }, local)
+  const last = revisedOwner(revisedOwner(first, remote), local)
+  assert.equal(revisedOwner(first, { ...local }), first)
+  const inflight = new Map()
+  const transport = (path, data) => {
+    if (!inflight.has(path)) inflight.set(path, Promise.resolve(data))
+    return inflight.get(path)
+  }
+  const old = transport(summaryPath(10, first.revision), 'old')
+  const fresh = transport(summaryPath(10, last.revision), 'new')
+  assert.notEqual(old, fresh)
+  assert.equal(await fresh, 'new')
 })

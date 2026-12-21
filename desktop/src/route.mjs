@@ -6,6 +6,15 @@ export function sameActivation(owner, epoch, currentOwner, currentEpoch) {
   return epoch === currentEpoch && sameRoute(owner, currentOwner)
 }
 
+export function revisedOwner(previous, owner) {
+  return (previous.owner == null && owner == null) || sameRoute(previous.owner, owner)
+    ? previous
+    : { owner, revision: previous.revision + 1 }
+}
+
+// Hermes v1 coalesces in-flight GETs by route and URL, not activation.
+export const summaryPath = (epoch, revision) => `/summary?_activation=${epoch}-${revision}`
+
 export async function routeMode(owner, listRoutes) {
   try {
     const matches = (await listRoutes()).filter(route => sameRoute(owner, route))
