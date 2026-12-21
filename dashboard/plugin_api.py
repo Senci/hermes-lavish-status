@@ -41,8 +41,8 @@ def read_summary(now: float | None = None) -> dict:
         at = float(raw["at"])
     except (OSError, ValueError, KeyError, TypeError):
         return _empty()
-    # `not <=` also rejects a NaN timestamp, which a plain `>` would call fresh.
-    if not ((time.time() if now is None else now) - at) <= STALE_SECONDS:
+    age = (time.time() if now is None else now) - at
+    if not 0 <= age <= STALE_SECONDS:
         return _empty()
     counts = raw.get("counts") if isinstance(raw.get("counts"), dict) else {}
     waiting = raw.get("pages") if isinstance(raw.get("pages"), list) else []
