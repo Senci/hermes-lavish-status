@@ -4,6 +4,6 @@ The surface is dashboard/plugin_api.py (backend route) and desktop/plugin.js (st
 agent half registers no tools or hooks.
 """
 
+from hermes_sdk import Plugin
 
-def register(ctx) -> None:
-    return None
+plugin = Plugin()
