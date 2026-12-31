@@ -4,7 +4,7 @@
 
 [![Release](https://img.shields.io/github/v/release/Senci/hermes-lavish-status?labelColor=1e1033&color=8b5cf6&style=flat-square)](https://github.com/Senci/hermes-lavish-status/releases)
 [![CI](https://img.shields.io/github/actions/workflow/status/Senci/hermes-lavish-status/check.yml?branch=main&label=CI&labelColor=1e1033&style=flat-square)](https://github.com/Senci/hermes-lavish-status/actions/workflows/check.yml)
-[![Hermes 1.0.8 or newer](https://img.shields.io/badge/Hermes-%3E=_1.0.8-8b5cf6?labelColor=1e1033&style=flat-square)](https://github.com/NousResearch/hermes-agent)
+[![Hermes 1.1.0 or newer](https://img.shields.io/badge/Hermes-%3E=_1.1.0-8b5cf6?labelColor=1e1033&style=flat-square)](https://github.com/NousResearch/hermes-agent)
 [![Hermes Marketplace](https://img.shields.io/badge/Marketplace-listed-8b5cf6?labelColor=1e1033&style=flat-square)](https://hermes-agent.nousresearch.com/marketplace/lavish-status)
 [![MIT license](https://img.shields.io/badge/license-MIT-8b5cf6?labelColor=1e1033&style=flat-square)](LICENSE)
 [![Stars](https://img.shields.io/github/stars/Senci/hermes-lavish-status?labelColor=1e1033&color=8b5cf6&style=flat-square)](#star-history)
@@ -32,7 +32,7 @@ Hover over the badge for the page titles, or click it to open the board.
 
 ## Install
 
-Needs Hermes Agent and Hermes Desktop 1.0.8 or newer.
+Needs Hermes Agent and Hermes Desktop 1.1.0 or newer.
 
 > [!IMPORTANT]
 > The badge only displays a summary file. The program that writes it, `hx-status.py` from the author's lavish-kit, is not
